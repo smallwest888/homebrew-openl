@@ -1,0 +1,51 @@
+name: Sync stable OpenL release
+
+on:
+  release:
+    types: [published]
+  schedule:
+    - cron: "23 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-openl-cask
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: >-
+      github.repository == 'smallwest888/homebrew-openl' &&
+      ((github.event_name == 'release' && !github.event.release.prerelease) ||
+       (github.event_name != 'release' && github.ref_name == github.event.repository.default_branch))
+    runs-on: macos-latest
+    timeout-minutes: 12
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - name: Test release synchronization
+        run: python3 -m unittest discover -s tools
+      - name: Verify published release and refresh Cask
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" != schedule ]]; then
+            python3 tools/sync_release.py --verify-current
+          else
+            python3 tools/sync_release.py
+          fi
+      - name: Publish Cask update
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- Casks/openl.rb; then
+            exit 0
+          fi
+          ruby -c Casks/openl.rb
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- Casks/openl.rb
+          git commit -m "Update OpenL Cask to latest stable release"
+          git push
