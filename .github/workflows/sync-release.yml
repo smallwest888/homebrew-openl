@@ -31,6 +31,8 @@ jobs:
       - name: Test release synchronization
         run: python3 -m unittest discover -s tools
       - name: Verify published release and refresh Cask
+        env:
+          OPENL_RELEASE_METADATA_TOKEN: ${{ github.token }}
         run: |
           if [[ "$GITHUB_EVENT_NAME" != schedule ]]; then
             python3 tools/sync_release.py --verify-current

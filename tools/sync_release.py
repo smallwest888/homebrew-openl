@@ -4,6 +4,7 @@
 import argparse
 import hashlib
 import json
+import os
 import re
 import subprocess
 import tempfile
@@ -113,6 +114,9 @@ def main():
     parser.add_argument("--verify-current", action="store_true", help="recheck existing pins and DMGs")
     args = parser.parse_args()
     request = Request(API, headers={"Accept": "application/vnd.github+json"})
+    if token := os.environ.get("OPENL_RELEASE_METADATA_TOKEN"):
+        # Authenticate only the API call, not the public artifact downloads.
+        request.add_unredirected_header("Authorization", f"Bearer {token}")
     with urlopen(request, timeout=30) as response:
         version, assets = release_assets(json.load(response))
     original = CASK.read_text(encoding="utf-8")
